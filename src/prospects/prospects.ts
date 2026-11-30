@@ -48,12 +48,19 @@ export class ProspectsService implements OnApplicationBootstrap {
   private readonly logger = new Logger('Prospects');
   constructor(@InjectRepository(Prospect) private repo: Repository<Prospect>) {}
 
-  /** Au démarrage : messages personnalisés pour les entreprises de la liste de départ qui n'en ont pas encore */
+  /**
+   * Au démarrage : messages personnalisés pour les entreprises de la liste de départ qui n'en ont pas encore,
+   * et mise à jour des messages générés automatiquement à l'ancien format (ancien nom, ancienne structure).
+   * Un message réécrit à la main par l'équipe n'est jamais remplacé.
+   */
   async onApplicationBootstrap() {
     try {
-      const todo = (await this.repo.find({ select: { id: true, name: true, waMessage: true } })).filter((p) => !p.waMessage && messagesFor(p.name));
+      const rows = await this.repo.find({ select: { id: true, name: true, waMessage: true, emailBody: true } });
+      const stale = (t: string | null, name: string) =>
+        !!t && (/LETO|leto\.performx/i.test(t) || t.startsWith(`Bonjour ${name} 👋\nJe suis {prenom}, fondateur de`) || t.startsWith(`Bonjour ${name} 👋\nC’est {prenom}, fondateur de`) || (t.startsWith('Bonjour,') && t.includes('VITE, c’est :')));
+      const todo = rows.filter((p) => messagesFor(p.name) && (!p.waMessage || stale(p.waMessage, p.name) || stale(p.emailBody, p.name)));
       for (const p of todo) await this.repo.update(p.id, messagesFor(p.name)!);
-      if (todo.length) this.logger.log(`Messages personnalisés ajoutés à ${todo.length} prospect(s)`);
+      if (todo.length) this.logger.log(`Messages de prospection mis à jour pour ${todo.length} prospect(s)`);
     } catch (e) {
       this.logger.warn(`Messages personnalisés non ajoutés : ${(e as Error).message}`);
     }

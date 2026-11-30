@@ -21,7 +21,8 @@ const PITCHES: Record<string, Pitch> = {
   'ZOLIV EXPRESS': {
     subject: 'ZOLIV EXPRESS × VITE : suite à mon message, 15 minutes de présentation ?',
     hook: 'Votre site permet déjà à vos boutiques de commander. VITE y ajoute l’app livreur (le livreur accepte et exécute la course), le suivi en temps réel pour vos clients et la carte de vos livreurs en direct.',
-    wa: 'Bonjour ZOLIV EXPRESS 👋\nC’est {prenom}, fondateur de VITE : je reviens vers vous suite à mon message sur vos réseaux.\nVotre site permet déjà à vos boutiques de commander. VITE y ajoute l’app livreur (acceptation et exécution de la course), le suivi en temps réel pour vos clients et la carte de vos livreurs en direct.\nSeriez-vous disponible 15 minutes cette semaine pour une présentation ?\nVidéo : ' + VIDEO_URL,
+    wa:
+      'Bonjour ZOLIV EXPRESS 👋\n{prenom}, fondateur de VITE : je reviens vers vous suite à mon message sur vos réseaux.\n\nVotre site permet déjà à vos boutiques de commander. VITE ajoute ce qui manque :\n✅ Vos livreurs acceptent la course sur leur téléphone\n✅ Vos clients suivent leur colis en direct, par un simple lien\n✅ Vous voyez tous vos livreurs bouger sur la carte\n\nRésultat : moins d’appels, plus de courses traitées, des clients rassurés.\n\nLa vidéo : ' + VIDEO_URL + '\nJe vous montre VITE avec vos propres courses en 15 minutes. Plutôt cette semaine ou la semaine prochaine ?',
     intro: 'Je reviens vers vous suite à mon message sur vos réseaux sociaux.',
   },
   IvoirRapid: {
@@ -157,10 +158,26 @@ const PITCHES: Record<string, Pitch> = {
   },
 };
 
+/** Question d'ouverture : le problème du prospect avant la solution */
+export const PAIN =
+  'Une question rapide : combien d’appels et de messages WhatsApp vous faut-il chaque jour pour prendre les commandes et répartir les courses entre vos livreurs ?';
+
+/** Les trois bénéfices, lisibles d'un coup d'œil sur un téléphone */
+export const BENEFITS = [
+  '✅ Vos clients commandent eux-mêmes, en quelques secondes, depuis l’app',
+  '✅ Vos livreurs acceptent la course sur leur téléphone',
+  '✅ Vous voyez chaque colis bouger sur la carte, et vos clients aussi, grâce à un lien de suivi',
+];
+
+export const RESULT = 'Résultat : moins de temps au téléphone, plus de courses traitées, des clients rassurés.';
+
+/** Démonstration avec leurs propres courses, et une question fermée pour faciliter la réponse */
 const ask = (remote?: boolean) =>
-  remote
-    ? 'Auriez-vous 15 minutes pour une présentation en visio (WhatsApp ou Google Meet) ?'
-    : 'Auriez-vous 15 minutes pour une présentation, dans vos locaux ou en visio ?';
+  `Je vous montre VITE avec vos propres courses en 15 minutes, ${remote ? 'en visio (WhatsApp ou Google Meet)' : 'chez vous ou en visio'}. Plutôt cette semaine ou la semaine prochaine ?`;
+
+/** Message WhatsApp de premier contact (aussi utilisé par le back-office pour une entreprise hors liste) */
+export const waFirstMessage = (name: string, remote?: boolean) =>
+  [`Bonjour ${name} 👋`, `{prenom}, fondateur de VITE. ${PAIN}`, '', 'Avec VITE, c’est fini :', ...BENEFITS, '', RESULT, '', `La vidéo : ${VIDEO_URL}`, ask(remote)].join('\n');
 
 export interface ProspectMessages {
   waMessage: string;
@@ -172,25 +189,25 @@ export interface ProspectMessages {
 export function messagesFor(name: string): ProspectMessages | null {
   const p = PITCHES[name];
   if (!p) return null;
-  const waMessage =
-    p.wa ??
-    `Bonjour ${name} 👋\nJe suis {prenom}, fondateur de VITE, une plateforme de livraison conçue à Abidjan.\n${p.hook}\n${ask(p.remote)}\nVidéo : ${VIDEO_URL}`;
+  const waMessage = p.wa ?? waFirstMessage(name, p.remote);
   const emailBody = [
     'Bonjour,',
     '',
     `Je suis {prenom}, fondateur de VITE, une plateforme de livraison conçue à Abidjan.${p.intro ? ` ${p.intro}` : ''}`,
     '',
+    PAIN,
+    '',
     p.hook,
     '',
-    'VITE, c’est :',
-    '• une app pour vos clients (boutiques, e-commerçants, entreprises), qui commandent une livraison en quelques secondes ;',
-    '• une app pour vos livreurs, qui acceptent la course directement et l’exécutent ;',
-    '• le suivi en temps réel, partagé à vos clients par un simple lien ;',
-    '• un tableau de bord où vous voyez vos livreurs se déplacer sur la carte pendant leurs livraisons.',
+    'Concrètement, avec VITE :',
+    ...BENEFITS,
+    '✅ Un tableau de bord où vous suivez toute votre activité',
+    '',
+    RESULT,
     '',
     `Vidéo de présentation : ${VIDEO_URL}`,
     '',
-    `${ask(p.remote)} Je m’adapte à vos disponibilités.`,
+    ask(p.remote),
     '',
     'Bien cordialement,',
     '{prenom}',
