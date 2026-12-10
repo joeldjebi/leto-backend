@@ -479,29 +479,39 @@ export class BillingService implements OnModuleInit {
    * SA : abonnement offert pour une période. Il s'ajoute à l'abonnement en cours (ou démarre aujourd'hui).
    * Les commissions sur les courses restent dues (contrairement à l'essai gratuit).
    */
-  async giftSubscription(companyId: string, dto: { months?: number; until?: string; note?: string }, by: string) {
+  async giftSubscription(companyId: string, dto: { months?: number; until?: string; note?: string; credit?: number }, by: string) {
     const c = await this.companies.findOneBy({ id: companyId });
     if (!c) throw new NotFoundException('Entreprise introuvable');
+    const credit = Math.floor(dto.credit ?? 0);
+    const wantsPeriod = !!dto.until || !!dto.months;
+    if (!wantsPeriod && credit <= 0) throw new BadRequestException('Choisissez une période d’abonnement, un crédit, ou les deux');
+    const note = dto.note?.trim() || null;
     const now = new Date();
-    const from = c.subscriptionEndsAt && c.subscriptionEndsAt > now ? new Date(c.subscriptionEndsAt) : now;
-    let until: Date;
-    if (dto.until) {
-      until = new Date(dto.until);
-      if (Number.isNaN(until.getTime())) throw new BadRequestException('Date invalide');
-      if (until <= from) throw new BadRequestException(`Choisissez une date après le ${from.toLocaleDateString('fr-FR')}`);
-    } else if (dto.months && dto.months >= 1 && dto.months <= 36) {
-      until = new Date(from);
-      until.setMonth(until.getMonth() + Math.floor(dto.months));
-    } else {
-      throw new BadRequestException('Choisissez une durée ou une date de fin');
+    let until: Date | null = null;
+    if (wantsPeriod) {
+      const from = c.subscriptionEndsAt && c.subscriptionEndsAt > now ? new Date(c.subscriptionEndsAt) : now;
+      if (dto.until) {
+        until = new Date(dto.until);
+        if (Number.isNaN(until.getTime())) throw new BadRequestException('Date invalide');
+        if (until <= from) throw new BadRequestException(`Choisissez une date après le ${from.toLocaleDateString('fr-FR')}`);
+      } else if (dto.months && dto.months >= 1 && dto.months <= 36) {
+        until = new Date(from);
+        until.setMonth(until.getMonth() + Math.floor(dto.months));
+      } else {
+        throw new BadRequestException('Choisissez une durée ou une date de fin');
+      }
+      until.setHours(23, 59, 59, 0);
+      const gift = { from: from.toISOString(), until: until.toISOString(), note, by, at: now.toISOString() };
+      await this.companies.update(companyId, { subscriptionEndsAt: until, subscriptionGifts: [...(c.subscriptionGifts ?? []), gift] });
     }
-    until.setHours(23, 59, 59, 0);
-    const gift = { from: from.toISOString(), until: until.toISOString(), note: dto.note?.trim() || null, by, at: now.toISOString() };
-    await this.companies.update(companyId, { subscriptionEndsAt: until, subscriptionGifts: [...(c.subscriptionGifts ?? []), gift] });
+    // Crédit offert pour commencer à travailler (noté dans l'historique du crédit)
+    if (credit > 0) await this.adjust(companyId, credit, note ? `Crédit offert · ${note}` : 'Crédit offert par VITE', by);
     this.tracking.emitToCompany(companyId, 'billing:changed', { companyId });
+    const day = (d: Date) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    const parts = [until && `votre abonnement est offert jusqu’au ${day(until)}`, credit > 0 && `${money(credit)} de crédit vous sont offerts`].filter(Boolean);
     this.notify.office({ companyId }, 'PAYMENT', {
-      title: 'Abonnement offert par VITE',
-      body: `Votre abonnement est offert jusqu’au ${until.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}. Bonne route !`,
+      title: 'Cadeau de VITE',
+      body: `${parts.join(' et ').replace(/^./, (x) => x.toUpperCase())}. Bonne route !`,
       link: '/credit',
     });
     return this.overview(companyId);

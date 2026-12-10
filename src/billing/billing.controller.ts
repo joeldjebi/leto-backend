@@ -65,6 +65,7 @@ class GiftDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(36) months?: number;
   @IsOptional() @IsDateString({}, { message: 'Date invalide' }) until?: string;
   @IsOptional() @IsString() @MaxLength(200) note?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10_000_000) credit?: number;
 }
 class SubscriptionDto {
   @ValidateIf((o) => o.endsAt !== null)
