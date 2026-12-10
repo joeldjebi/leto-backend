@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AddressesController } from './addresses/addresses.controller';
 import { SavedAddress } from './addresses/saved-address.entity';
 import { AdminController } from './admin/admin.controller';
+import { TeamController } from './admin/team.controller';
 import { StatsService } from './admin/stats.service';
 import { BillingController } from './billing/billing.controller';
 import { CreditTransaction, Payment } from './billing/billing.entities';
@@ -94,6 +95,7 @@ import { PayrollService } from './payroll/payroll.service';
   controllers: [
     AddressesController,
     AdminController,
+    TeamController,
     AuthController,
     BillingController,
     CompaniesController,
