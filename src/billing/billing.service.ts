@@ -383,6 +383,9 @@ export class BillingService implements OnModuleInit {
       available: c.credit - reserved,
       subscriptionEndsAt: c.subscriptionEndsAt,
       subscribed: this.subscribed(c),
+      // Abonnement offert en cours ou programmé (dernier cadeau pas encore terminé), et historique
+      gift: (c.subscriptionGifts ?? []).filter((g) => new Date(g.until) > new Date()).at(-1) ?? null,
+      gifts: c.subscriptionGifts ?? [],
       subscriptionRequired: this.cfg.subscriptionEnabled,
       trialEndsAt: c.trialEndsAt,
       inTrial: this.inTrial(c),
@@ -469,6 +472,38 @@ export class BillingService implements OnModuleInit {
     const date = endsAt ? new Date(endsAt) : null;
     if (date && Number.isNaN(date.getTime())) throw new BadRequestException('Date invalide');
     await this.companies.update(companyId, { subscriptionEndsAt: date });
+    return this.overview(companyId);
+  }
+
+  /**
+   * SA : abonnement offert pour une période. Il s'ajoute à l'abonnement en cours (ou démarre aujourd'hui).
+   * Les commissions sur les courses restent dues (contrairement à l'essai gratuit).
+   */
+  async giftSubscription(companyId: string, dto: { months?: number; until?: string; note?: string }, by: string) {
+    const c = await this.companies.findOneBy({ id: companyId });
+    if (!c) throw new NotFoundException('Entreprise introuvable');
+    const now = new Date();
+    const from = c.subscriptionEndsAt && c.subscriptionEndsAt > now ? new Date(c.subscriptionEndsAt) : now;
+    let until: Date;
+    if (dto.until) {
+      until = new Date(dto.until);
+      if (Number.isNaN(until.getTime())) throw new BadRequestException('Date invalide');
+      if (until <= from) throw new BadRequestException(`Choisissez une date après le ${from.toLocaleDateString('fr-FR')}`);
+    } else if (dto.months && dto.months >= 1 && dto.months <= 36) {
+      until = new Date(from);
+      until.setMonth(until.getMonth() + Math.floor(dto.months));
+    } else {
+      throw new BadRequestException('Choisissez une durée ou une date de fin');
+    }
+    until.setHours(23, 59, 59, 0);
+    const gift = { from: from.toISOString(), until: until.toISOString(), note: dto.note?.trim() || null, by, at: now.toISOString() };
+    await this.companies.update(companyId, { subscriptionEndsAt: until, subscriptionGifts: [...(c.subscriptionGifts ?? []), gift] });
+    this.tracking.emitToCompany(companyId, 'billing:changed', { companyId });
+    this.notify.office({ companyId }, 'PAYMENT', {
+      title: 'Abonnement offert par VITE',
+      body: `Votre abonnement est offert jusqu’au ${until.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}. Bonne route !`,
+      link: '/credit',
+    });
     return this.overview(companyId);
   }
 

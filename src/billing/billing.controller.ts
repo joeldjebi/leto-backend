@@ -2,7 +2,7 @@ import { IsPhone, PHONE_MESSAGE } from '../countries/phone';
 import { Body, Controller, ForbiddenException, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Type } from 'class-transformer';
-import { IsDateString, IsEnum, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsDateString, IsEnum, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { Repository } from 'typeorm';
 import { AuthUser, CurrentUser, Roles } from '../common/decorators';
 import { Company } from '../companies/company.entity';
@@ -61,6 +61,11 @@ class AdjustDto {
   note: string;
 }
 
+class GiftDto {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(36) months?: number;
+  @IsOptional() @IsDateString({}, { message: 'Date invalide' }) until?: string;
+  @IsOptional() @IsString() @MaxLength(200) note?: string;
+}
 class SubscriptionDto {
   @ValidateIf((o) => o.endsAt !== null)
   @IsDateString({}, { message: 'Date invalide' })
@@ -175,6 +180,13 @@ export class BillingController {
   @Roles(Role.SUPER_ADMIN)
   subscription(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SubscriptionDto) {
     return this.billing.setSubscription(id, dto.endsAt);
+  }
+
+  /** SA : offrir l'abonnement pour une période (durée en mois ou date de fin) */
+  @Post('companies/:id/gift')
+  @Roles(Role.SUPER_ADMIN)
+  async gift(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: GiftDto) {
+    return this.billing.giftSubscription(id, dto, await this.name(user));
   }
 
   @Put('companies/:id/trial')

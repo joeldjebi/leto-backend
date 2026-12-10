@@ -24,6 +24,10 @@ export class Company {
   @Column({ type: 'timestamptz', nullable: true })
   subscriptionEndsAt: Date | null;
 
+  /** Abonnements offerts par le SA (historique) : période, motif, auteur */
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  subscriptionGifts: { from: string; until: string; note: string | null; by: string; at: string }[];
+
   /** Fin de l'essai gratuit : jusque-là ni abonnement ni crédit nécessaires, aucune commission prélevée */
   @Column({ type: 'timestamptz', nullable: true })
   trialEndsAt: Date | null;
